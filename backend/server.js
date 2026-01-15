@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser'); // 1. Importamos cookie-parser
 require('dotenv').config();
 
 const authRoutes = require('./routes/auth');
@@ -7,8 +8,12 @@ const authRoutes = require('./routes/auth');
 const app = express();
 
 // Middlewares
-app.use(cors());
+app.use(cors({
+  origin: 'http://localhost:5173', // 2. IMPORTANTE: Ajusta este puerto al de tu frontend (Vite suele ser 5173)
+  credentials: true // 3. Permitimos el envío de cookies
+}));
 app.use(express.json());
+app.use(cookieParser()); // 4. Usamos el middleware para leer cookies
 
 // Rutas
 app.use('/api/auth', authRoutes);
@@ -22,10 +27,14 @@ app.get('/api/protected', authenticateToken, (req, res) => {
   });
 });
 
-// Middleware de autenticación
+// Middleware de autenticación ACTUALIZADO
 function authenticateToken(req, res, next) {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
+  // 5. YA NO leemos el header Authorization
+  // const authHeader = req.headers['authorization'];
+  // const token = authHeader && authHeader.split(' ')[1];
+
+  // 6. AHORA leemos el token directamente de la cookie
+  const token = req.cookies.token;
 
   if (!token) {
     return res.status(401).json({ error: 'Token no proporcionado' });
@@ -44,12 +53,12 @@ function authenticateToken(req, res, next) {
 // Ruta de bienvenida
 app.get('/', (req, res) => {
   res.json({ 
-    message: '🔐 API de Autenticación',
+    message: '🔐 API de Autenticación (Modo Cookies)',
     endpoints: {
       register: 'POST /api/auth/register',
       login: 'POST /api/auth/login',
-      profile: 'GET /api/auth/me (requiere token)',
-      protected: 'GET /api/protected (requiere token)'
+      profile: 'GET /api/auth/me (requiere cookie)',
+      protected: 'GET /api/protected (requiere cookie)'
     }
   });
 });

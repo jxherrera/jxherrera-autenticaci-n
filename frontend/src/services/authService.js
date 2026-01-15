@@ -6,6 +6,7 @@ export const authService = {
     const response = await fetch(`${API_URL}/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'include', // ← IMPORTANTE: Permite recibir la cookie
       body: JSON.stringify({ email, password, name })
     });
 
@@ -14,13 +15,8 @@ export const authService = {
       throw new Error(error.error || 'Error al registrar usuario');
     }
 
-    const data = await response.json();
-    
-    // Guardar token en localStorage
-    localStorage.setItem('token', data.token);
-    localStorage.setItem('user', JSON.stringify(data.user));
-
-    return data;
+    return await response.json();
+    // YA NO guardamos nada en localStorage
   },
 
   // Iniciar sesión
@@ -28,6 +24,7 @@ export const authService = {
     const response = await fetch(`${API_URL}/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'include', // ← IMPORTANTE: Permite recibir la cookie
       body: JSON.stringify({ email, password })
     });
 
@@ -36,45 +33,30 @@ export const authService = {
       throw new Error(error.error || 'Error al iniciar sesión');
     }
 
-    const data = await response.json();
-    
-    // Guardar token en localStorage
-    localStorage.setItem('token', data.token);
-    localStorage.setItem('user', JSON.stringify(data.user));
-
-    return data;
+    return await response.json();
+    // YA NO guardamos nada en localStorage
   },
 
   // Cerrar sesión
-  logout: () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+  logout: async () => {
+    try {
+      // Ahora debemos avisar al servidor para que borre la cookie
+      await fetch(`${API_URL}/logout`, {
+        method: 'POST',
+        credentials: 'include'
+      });
+    } catch (error) {
+      console.error('Error al cerrar sesión', error);
+    }
+    // Opcional: Limpiar estados globales de la app si usas Redux/Context
   },
 
-  // Obtener usuario actual
-  getCurrentUser: () => {
-    const userStr = localStorage.getItem('user');
-    return userStr ? JSON.parse(userStr) : null;
-  },
-
-  // Obtener token
-  getToken: () => {
-    return localStorage.getItem('token');
-  },
-
-  // Verificar si está autenticado
-  isAuthenticated: () => {
-    return !!localStorage.getItem('token');
-  },
-
-  // Obtener perfil del servidor
+  // Obtener perfil del servidor (Reemplaza a getCurrentUser local)
   getProfile: async () => {
-    const token = authService.getToken();
-    
     const response = await fetch(`${API_URL}/me`, {
-      headers: {
-        'Authorization': `Bearer ${token}`
-      }
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include' // ← IMPORTANTE: Envía la cookie automáticamente
     });
 
     if (!response.ok) {
@@ -84,28 +66,29 @@ export const authService = {
     return response.json();
   },
 
-  // Hacer petición autenticada
+  // Helper para peticiones autenticadas genéricas
   fetchWithAuth: async (url, options = {}) => {
-    const token = authService.getToken();
+    // Ya no necesitamos leer el token manual
     
     const config = {
       ...options,
+      credentials: 'include', // ← La clave para que funcione
       headers: {
         ...options.headers,
-        'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json'
+        // YA NO enviamos 'Authorization': `Bearer ...`
       }
     };
 
     const response = await fetch(url, config);
     
     if (response.status === 401) {
-      // Token expirado o inválido
-      authService.logout();
+
       window.location.href = '/login';
       throw new Error('Sesión expirada');
     }
 
     return response;
-  }
+  },
+
 };
